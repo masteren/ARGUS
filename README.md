@@ -1,5 +1,7 @@
 # ARGUS — 体験チケット連動型 AI 相棒ロボット
 
+**日本語** | [English](README.en.md) | [中文](README.zh-CN.md)
+
 [![smoketest](https://github.com/masteren/ARGUS/actions/workflows/smoketest.yml/badge.svg)](https://github.com/masteren/ARGUS/actions/workflows/smoketest.yml)
 
 観客がスマホでログインし、体験チケット（模擬決済）を購入して、6脚ロボット（Freenove ＋ Raspberry Pi 5）を操作する展示作品。
