@@ -1,0 +1,23 @@
+# push / プルリクエストのたびに tools/smoketest.sh（三モジュールのデータ閉ループ）を実行する
+# 実機・カメラ・マイク・OpenAI キーは不要。Flask と requests だけで動く。
+name: smoketest
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  smoketest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "Flask>=3.0" "requests>=2.31"
+      - run: bash tools/smoketest.sh
