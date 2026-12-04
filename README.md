@@ -1,5 +1,7 @@
 # ARGUS — 体験チケット連動型 AI 相棒ロボット
 
+[![smoketest](https://github.com/masteren/ARGUS/actions/workflows/smoketest.yml/badge.svg)](https://github.com/masteren/ARGUS/actions/workflows/smoketest.yml)
+
 観客がスマホでログインし、体験チケット（模擬決済）を購入して、6脚ロボット（Freenove ＋ Raspberry Pi 5）を操作する展示作品。
 
 - 要件：[docs/要件定義書_ARGUS_Ver1.0.md](docs/要件定義書_ARGUS_Ver1.0.md)
@@ -40,4 +42,4 @@ python3 tools/run_all.py --robot <PiのIP> --vision   # 実機につないで全
 | A | [@Hochadamas](https://github.com/Hochadamas) | 画像認識 | `vision/` |
 | D | [@chibayanki](https://github.com/chibayanki) | 観客体験・デザイン・テスト | — |
 
-作業はブランチを切り、`bash tools/smoketest.sh` が ALL GREEN になってから main へ Pull Request を出す。
+作業はブランチを切り、`bash tools/smoketest.sh` が ALL GREEN になってから main へ Pull Request を出す。Pull Request では GitHub Actions が同じスモークテストを自動で実行する。
