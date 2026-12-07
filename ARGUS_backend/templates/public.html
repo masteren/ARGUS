@@ -13,6 +13,82 @@
 </head>
 <body class="public-page">
 
+<!-- 起動演出：開いた直後にいきなり操作画面を出さず、短い起動シーケンスを挟む。
+     約2.5秒で消える。クリックで飛ばせる。動きを減らす設定の端末では出さない。 -->
+<div class="intro" id="intro" aria-hidden="true">
+    <div class="intro-core">
+        <div class="intro-eye"><span></span></div>
+        <p class="intro-label">AI COMPANION ROBOT</p>
+        <h1 class="intro-title">ARGUS</h1>
+        <ul class="intro-log" id="intro_log"></ul>
+        <div class="intro-bar"><div class="intro-fill" id="intro_fill"></div></div>
+        <p class="intro-skip" id="intro_skip">クリックでスキップ</p>
+    </div>
+</div>
+<script>
+(function () {
+    const intro = document.getElementById("intro");
+    const body = document.body;
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        intro.remove();
+        return;
+    }
+
+    // スマホ（マウスの無い端末）では「タップ」と書く
+    if (window.matchMedia("(hover: none)").matches) {
+        document.getElementById("intro_skip").textContent = "タップでスキップ";
+    }
+
+    const LINES = [
+        ["ROBOT LINK", "OK"],
+        ["TICKET SYSTEM", "OK"],
+        ["SUPPORTER BOARD", "OK"],
+        ["ARGUS UNIT-01", "ONLINE"]
+    ];
+    const log = document.getElementById("intro_log");
+    const fill = document.getElementById("intro_fill");
+    let index = 0;
+    let timer = null;
+    let finished = false;
+
+    body.classList.add("intro-on");
+
+    function step() {
+        if (index < LINES.length) {
+            const li = document.createElement("li");
+            const name = document.createElement("span");
+            name.textContent = LINES[index][0];
+            const state = document.createElement("b");
+            state.textContent = LINES[index][1];
+            li.append(name, state);
+            log.append(li);
+            index += 1;
+            fill.style.width = (index / LINES.length * 100) + "%";
+            timer = setTimeout(step, 360);
+        } else {
+            timer = setTimeout(finish, 450);
+        }
+    }
+
+    function finish() {
+        if (finished) {
+            return;
+        }
+        finished = true;
+        clearTimeout(timer);
+        intro.classList.add("leave");
+        body.classList.remove("intro-on");
+        body.classList.add("revealing");   // 本画面の各パネルを順に浮かび上がらせる
+        setTimeout(() => intro.remove(), 700);
+        setTimeout(() => body.classList.remove("revealing"), 1600);
+    }
+
+    intro.addEventListener("click", finish);
+    timer = setTimeout(step, 550);
+})();
+</script>
+
 <header class="site-header">
     <div>
         <p class="header-label">AI COMPANION ROBOT</p>
@@ -68,13 +144,34 @@
         <div class="live-panel">
             <div class="panel-header">
                 <span>LIVE CAMERA</span>
-                <span class="online-dot">● LIVE</span>
+                <span class="online-dot" id="live_badge">● LIVE</span>
             </div>
 
             <div class="live-screen">
-                <img src="{{ url_for('video_feed') }}" alt="ロボット視点映像" class="camera-feed">
+                <img src="{{ url_for('video_feed') }}" alt="ロボット視点映像" class="camera-feed"
+                     id="camera_feed"
+                     onerror="window.cameraFailed = true; if (window.cameraOffline) cameraOffline();">
                 <!-- AI検出枠のオーバーレイ（/overlay を読んで描画する） -->
                 <canvas id="hud" class="hud-canvas"></canvas>
+
+                <!-- 映像が来ないとき（カメラ未接続・実機なしのデモ）は、壊れた画像の
+                     代わりに「チケット → 命令 → ロボット」の流れを見せる。
+                     /commands を読むだけなので B の契約は変えていない。 -->
+                <div class="robot-link" id="robot_link" hidden>
+                    <p class="robot-link-label">ROBOT LINK</p>
+                    <h3>カメラ映像は届いていません</h3>
+                    <p class="robot-link-note">チケットで送った命令がロボットに届くまでを表示します</p>
+
+                    <ol class="link-flow" id="link_flow">
+                        <li data-step="1"><span>01</span>チケット消費</li>
+                        <li data-step="2"><span>02</span>命令キュー</li>
+                        <li data-step="3"><span>03</span>ロボットへ送信</li>
+                    </ol>
+
+                    <ul class="link-log" id="link_log">
+                        <li class="board-empty">まだ命令はありません</li>
+                    </ul>
+                </div>
             </div>
         </div>
 
@@ -127,6 +224,7 @@
             <div class="account-guest" id="account_guest" {% if user %}hidden{% endif %}>
                 <p class="account-hint">操作するには<strong>ログイン</strong>してください</p>
                 <button type="button" class="account-button primary" id="open_login" onclick="openLogin('login')">ログインして操作する</button>
+                <button type="button" class="account-button ghost" id="guest_button" onclick="guestLogin()">ゲストで体験（入力なし）</button>
                 <button type="button" class="account-link" onclick="openLogin('register')">はじめての方は新規登録</button>
             </div>
 
@@ -317,20 +415,63 @@ function submitAuth(event) {
             errorEl.textContent = data.error;
             return;
         }
-        currentUser = data.user;
         document.getElementById("auth_name").value = "";
         document.getElementById("auth_pin").value = "";
-        closeModals();
-        renderAccount();
-        showResult(currentUser.balance > 0
-            ? "ようこそ " + currentUser.name + " さん。アクションを選んでください。"
-            : "ようこそ " + currentUser.name + " さん。まずはチケットを購入してください。");
-        if (currentUser.balance === 0) {
-            openShop();
-        }
+        onLoggedIn(data.user);
     })
     .catch(() => { errorEl.textContent = "通信エラーが発生しました"; })
     .finally(() => { submit.disabled = false; });
+}
+
+function onLoggedIn(user) {
+    currentUser = user;
+    closeModals();
+    renderAccount();
+    showResult(currentUser.balance > 0
+        ? "ようこそ " + currentUser.name + " さん。アクションを選んでください。"
+        : "ようこそ " + currentUser.name + " さん。まずはチケットを購入してください。");
+    if (currentUser.balance === 0) {
+        openShop();
+    }
+}
+
+// ── ゲストで体験 ──────────────────────────────
+// 名前と PIN を考えずに流れだけ試せるよう、「ゲスト＋4桁」の名前と乱数の PIN で
+// 普通に /auth/register する（B 側は通常の会員と区別しない＝契約は変えていない）。
+// PIN は本人にも見せないので、ログアウトしたらそのゲストには戻れない。
+const GUEST_RETRY = 3;
+
+function randomDigits4() {
+    return String(Math.floor(Math.random() * 10000)).padStart(4, "0");
+}
+
+function guestLogin(attempt) {
+    attempt = attempt || 0;
+    const button = document.getElementById("guest_button");
+    button.disabled = true;
+    let retrying = false;
+
+    fetch("/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "ゲスト" + randomDigits4(), pin: randomDigits4() })
+    })
+    .then(r => r.json().then(data => ({ status: r.status, data: data })))
+    .then(({ status, data }) => {
+        if (data.ok) {
+            onLoggedIn(data.user);
+            return;
+        }
+        // 名前の衝突（409）と連打制限（429）は、少し待って名前を引き直す
+        if ((status === 409 || status === 429) && attempt < GUEST_RETRY) {
+            retrying = true;
+            setTimeout(() => guestLogin(attempt + 1), 1100);
+            return;
+        }
+        showResult("ERROR: " + data.error);
+    })
+    .catch(() => { showResult("通信エラーが発生しました"); })
+    .finally(() => { if (!retrying) button.disabled = false; });
 }
 
 function logout(auto) {
@@ -496,7 +637,7 @@ function pay(action) {
 // サポーターボード（ランキング＋直近の操作）
 // ページ全体を読み込み直さずに中身だけ差し替える。
 // ==================================================
-const BOARD_INTERVAL_MS = 5000;
+const BOARD_INTERVAL_MS = 1000;   // 中央の ROBOT LINK（1秒）と揃える
 
 function renderRows(el, rows, nameKey, valueKey, emptyText, suffix) {
     if (!rows || rows.length === 0) {
@@ -628,6 +769,130 @@ function pollOverlay() {
 window.addEventListener("resize", resizeHud);
 resizeHud();
 setInterval(pollOverlay, POLL_INTERVAL_MS);
+
+// ── 映像が来ないときの ROBOT LINK 表示 ──────────────────
+// /video_feed が 500（カメラ未接続・OpenCV なし）だと <img> が壊れた画像になり、
+// 中央が真っ黒で何も説明できない。代わりに命令の流れを出す。
+// カメラが後から繋がる（Pi の再起動など）こともあるので、定期的に確かめて戻す。
+const cameraEl = document.getElementById("camera_feed");
+const linkEl = document.getElementById("robot_link");
+const liveBadge = document.getElementById("live_badge");
+const linkLog = document.getElementById("link_log");
+const flowSteps = document.querySelectorAll("#link_flow li");
+
+const LINK_POLL_MS = 1000;
+const CAMERA_RETRY_MS = 20000;
+let linkTimer = null;
+let cameraRetryTimer = null;
+let lastCommandId = null;
+
+function cameraOffline() {
+    if (!linkEl.hidden) {
+        return;
+    }
+    cameraEl.hidden = true;
+    linkEl.hidden = false;
+    liveBadge.textContent = "● NO SIGNAL";
+    liveBadge.classList.add("offline");
+    pollCommands();
+    linkTimer = setInterval(pollCommands, LINK_POLL_MS);
+    cameraRetryTimer = setInterval(retryCamera, CAMERA_RETRY_MS);
+}
+
+function cameraOnline() {
+    clearInterval(linkTimer);
+    clearInterval(cameraRetryTimer);
+    linkEl.hidden = true;
+    cameraEl.hidden = false;
+    liveBadge.textContent = "● LIVE";
+    liveBadge.classList.remove("offline");
+}
+
+// MJPEG は終わらないストリームなので、ヘッダだけ見てすぐ切る。
+function retryCamera() {
+    const ctrl = new AbortController();
+    fetch("/video_feed", { cache: "no-store", signal: ctrl.signal })
+        .then(r => {
+            ctrl.abort();
+            if (r.ok) {
+                cameraOnline();
+                cameraEl.src = "/video_feed?t=" + Date.now();
+            }
+        })
+        .catch(() => {});
+}
+
+function hhmmss(text) {
+    const m = /T?(\d{2}:\d{2}:\d{2})/.exec(text || "");
+    return m ? m[1] : "";
+}
+
+function renderFlow(latest) {
+    // 最新の命令がどこまで進んだか：待機中 = 01〜02、送信済み = 01〜03
+    const reached = !latest ? 0 : (latest.status === "pending" ? 2 : 3);
+    flowSteps.forEach(li => {
+        const step = Number(li.dataset.step);
+        li.classList.toggle("on", step <= reached);
+        li.classList.toggle("now", step === reached);
+    });
+}
+
+function pollCommands() {
+    Promise.all([
+        fetch("/commands?status=pending", { cache: "no-store" }).then(r => r.json()),
+        fetch("/commands?status=done", { cache: "no-store" }).then(r => r.json())
+    ])
+    .then(([pending, done]) => {
+        const rows = [].concat(pending.commands || [], done.commands || [])
+            .sort((a, b) => b.id - a.id)
+            .slice(0, 4);
+
+        renderFlow(rows[0]);
+
+        // 新しい命令が来たら流れの表示を最初からなぞり直す
+        if (rows[0] && rows[0].id !== lastCommandId) {
+            lastCommandId = rows[0].id;
+            const flow = document.getElementById("link_flow");
+            flow.classList.remove("fresh");
+            void flow.offsetWidth;
+            flow.classList.add("fresh");
+        }
+
+        if (rows.length === 0) {
+            linkLog.innerHTML = '<li class="board-empty">まだ命令はありません</li>';
+            return;
+        }
+
+        linkLog.replaceChildren(...rows.map(cmd => {
+            const li = document.createElement("li");
+
+            const time = document.createElement("span");
+            time.className = "link-time";
+            time.textContent = hhmmss(cmd.created_at);
+
+            const label = document.createElement("span");
+            label.className = "board-name";
+            label.textContent = cmd.action_label + (cmd.source === "staff" ? "（運営）" : "");
+
+            const state = document.createElement("span");
+            const isDone = cmd.status !== "pending";
+            state.className = "link-state " + (isDone ? "done" : "wait");
+            state.textContent = isDone ? "送信済み" : "待機中";
+
+            li.append(time, label, state);
+            return li;
+        }));
+    })
+    .catch(() => {
+        // B が一時的に落ちても表示ループは止めない
+    });
+}
+
+// <img> の onerror はこのスクリプトより先に走りうる（500 がすぐ返るとき）。
+// その場合は印だけ残っているので、ここで拾う。
+if (window.cameraFailed) {
+    cameraOffline();
+}
 
 // ── バッテリー表示 ──────────────────────────────
 // 電圧を知れるのは 5002 を握っている C だけ。C が定期的に B へ置き、

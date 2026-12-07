@@ -6,16 +6,16 @@
     <title>ARGUS 管理ダッシュボード</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
+<body class="dashboard-page">
 
 <header>
     <h1>ARGUS 管理ダッシュボード</h1>
-    <p>購入履歴・検出履歴・取引履歴・ロボット命令を確認します</p>
+    <p>購入履歴・検出履歴・取引履歴・ロボット命令を確認します（1秒ごとに自動更新）</p>
 </header>
 
 <main>
 
-    <section class="summary">
+    <section class="summary" data-live="summary">
         <div class="summary-card">
             <h2>{{ total_sales }}</h2>
             <p>累計チケット（模擬通貨）</p>
@@ -62,7 +62,7 @@
         <p id="ctrl-result" class="control-result" role="status" aria-live="polite"></p>
     </section>
 
-    <section class="card">
+    <section class="card" data-live="commands">
         <h2>ロボット命令キュー</h2>
 
         <table>
@@ -86,7 +86,7 @@
         </table>
     </section>
 
-    <section class="card">
+    <section class="card" data-live="purchases">
         <h2>購入履歴（模擬決済）</h2>
 
         <table>
@@ -116,7 +116,7 @@
         </table>
     </section>
 
-    <section class="card">
+    <section class="card" data-live="transactions">
         <h2>取引履歴</h2>
 
         <table>
@@ -142,7 +142,7 @@
         </table>
     </section>
 
-    <section class="card">
+    <section class="card" data-live="detections">
         <h2>AI検出履歴</h2>
 
         <p>
@@ -210,9 +210,41 @@ document.querySelectorAll(".ctrl").forEach(btn => {
             show(`✗ B に繋がりません: ${e}`, false);
         } finally {
             document.querySelectorAll(".ctrl").forEach(b => b.disabled = false);
+            refreshLive();   // 積んだ命令をすぐ表に出す
         }
     });
 });
+
+// ==================================================
+// 自動更新：/dashboard を取り直し、data-live の付いた箇所（集計と各表）だけ
+// 差し替える。ページごと再読み込みしないのは、スクロール位置と
+// 直接操作の結果表示を消さないため。表は各20件までなので毎秒取っても軽い。
+// ==================================================
+const LIVE_MS = 1000;
+let liveBusy = false;
+
+async function refreshLive() {
+    if (liveBusy || document.hidden) {
+        return;
+    }
+    liveBusy = true;
+    try {
+        const html = await (await fetch("/dashboard", { cache: "no-store" })).text();
+        const fresh = new DOMParser().parseFromString(html, "text/html");
+        document.querySelectorAll("[data-live]").forEach(el => {
+            const next = fresh.querySelector(`[data-live="${el.dataset.live}"]`);
+            if (next && next.innerHTML !== el.innerHTML) {
+                el.innerHTML = next.innerHTML;
+            }
+        });
+    } catch (e) {
+        // B が一時的に落ちても更新ループは止めない
+    } finally {
+        liveBusy = false;
+    }
+}
+
+setInterval(refreshLive, LIVE_MS);
 </script>
 
 </body>
