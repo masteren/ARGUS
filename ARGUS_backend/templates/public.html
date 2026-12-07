@@ -828,8 +828,8 @@ function hhmmss(text) {
 }
 
 function renderFlow(latest) {
-    // 最新の命令がどこまで進んだか：待機中 = 01〜02、送信済み = 01〜03
-    const reached = !latest ? 0 : (latest.status === "pending" ? 2 : 3);
+    // 最新の命令がどこまで進んだか：送信済み = 01〜03、待機中・取り消し = 01〜02
+    const reached = !latest ? 0 : (latest.status === "done" ? 3 : 2);
     flowSteps.forEach(li => {
         const step = Number(li.dataset.step);
         li.classList.toggle("on", step <= reached);
@@ -837,15 +837,24 @@ function renderFlow(latest) {
     });
 }
 
+// 表示は最新4件だけなので、各状態とも limit=4 で最新分だけ取る
+// （付けないと done の全履歴を毎秒受け取ることになる）。
+const LINK_ROWS = 4;
+const LINK_STATES = {
+    pending: { cls: "wait", label: "待機中" },
+    done: { cls: "done", label: "送信済み" },
+    cancelled: { cls: "cancel", label: "取り消し" }   // 運営の「停止」で送らずに片付けた命令
+};
+
 function pollCommands() {
-    Promise.all([
-        fetch("/commands?status=pending", { cache: "no-store" }).then(r => r.json()),
-        fetch("/commands?status=done", { cache: "no-store" }).then(r => r.json())
-    ])
-    .then(([pending, done]) => {
-        const rows = [].concat(pending.commands || [], done.commands || [])
+    Promise.all(Object.keys(LINK_STATES).map(status =>
+        fetch("/commands?status=" + status + "&limit=" + LINK_ROWS, { cache: "no-store" })
+            .then(r => r.json())
+    ))
+    .then(lists => {
+        const rows = [].concat(...lists.map(l => l.commands || []))
             .sort((a, b) => b.id - a.id)
-            .slice(0, 4);
+            .slice(0, LINK_ROWS);
 
         renderFlow(rows[0]);
 
@@ -875,9 +884,9 @@ function pollCommands() {
             label.textContent = cmd.action_label + (cmd.source === "staff" ? "（運営）" : "");
 
             const state = document.createElement("span");
-            const isDone = cmd.status !== "pending";
-            state.className = "link-state " + (isDone ? "done" : "wait");
-            state.textContent = isDone ? "送信済み" : "待機中";
+            const st = LINK_STATES[cmd.status] || LINK_STATES.done;
+            state.className = "link-state " + st.cls;
+            state.textContent = st.label;
 
             li.append(time, label, state);
             return li;

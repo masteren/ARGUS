@@ -1143,9 +1143,12 @@ def control():
 
         # 「停止」は溜まった命令を片付けてから止める。そうしないとキューに
         # 残った前進などが後から実行され、止めたはずのロボットが動き出す。
+        # 片付けた命令はロボットに送っていないので done ではなく cancelled にする
+        # （公開ページ・管理画面で「送信済み」と区別するため）。C は「まだ pending か」
+        # だけを見て送る直前に捨てるので、cancelled でも緊急停止の効きは変わらない。
         if action == "stop":
             cur.execute(
-                "UPDATE command_queue SET status = 'done', done_at = ? "
+                "UPDATE command_queue SET status = 'cancelled', done_at = ? "
                 "WHERE status = 'pending'",
                 (created_at,),
             )
@@ -1252,20 +1255,42 @@ def get_battery():
 
 @app.route("/commands")
 def get_commands():
-    """ロボット側：未実行コマンドを取得する。"""
+    """ロボット側：未実行コマンドを取得する。
+
+    ?limit=N を付けると最新 N 件だけ返す（並びは従来どおり id 昇順）。
+    公開ページの ROBOT LINK が毎秒読むので、done の全履歴を毎回送らないため。
+    C は付けない＝従来どおり全件（緊急停止前の pending 確認もこの全件を見る）。
+    """
     status = request.args.get("status", "pending")
+    limit = request.args.get("limit", type=int)
 
     with get_connection() as con:
         cur = con.cursor()
-        rows = cur.execute(
-            """
-            SELECT *
-            FROM command_queue
-            WHERE status = ?
-            ORDER BY id ASC
-            """,
-            (status,),
-        ).fetchall()
+        if limit is None:
+            rows = cur.execute(
+                """
+                SELECT *
+                FROM command_queue
+                WHERE status = ?
+                ORDER BY id ASC
+                """,
+                (status,),
+            ).fetchall()
+        else:
+            limit = max(1, min(limit, 50))
+            rows = cur.execute(
+                """
+                SELECT * FROM (
+                    SELECT *
+                    FROM command_queue
+                    WHERE status = ?
+                    ORDER BY id DESC
+                    LIMIT ?
+                )
+                ORDER BY id ASC
+                """,
+                (status, limit),
+            ).fetchall()
 
     return jsonify({"ok": True, "commands": rows_to_dicts(rows)})
 

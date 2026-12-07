@@ -1390,6 +1390,10 @@ body.ranking-page::before {
     color: #22c55e;
 }
 
+.public-page .link-state.cancel {
+    color: #64748b;
+}
+
 
 /* 体験チケットが模擬通貨であることの明示（要件定義書 NFR） */
 .public-page .ticket-notice {

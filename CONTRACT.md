@@ -19,7 +19,7 @@
 | POST | `/control` | 運営ダッシュボード → B | `{action}` | `{"ok":true, "command_id":N, "action_label":"…", "flushed":N}` / 未定義 action は **400** / 権限なしは **403** |
 | POST | `/battery` | C → B | `{load, pi}` | `{"ok":true}` / 数値でなければ **400** |
 | GET  | `/battery` | 公開ページ | — | `{"ok":true, "available":bool, "load", "pi", "level":0-100, "status":"good"\|"low"\|"critical", "age_sec"}` |
-| GET  | `/commands` | C → B | — | `{"ok":true, "commands":[...]}` |
+| GET  | `/commands` | C → B, 公開ページ | `?status=pending`（既定）\|`done`\|`cancelled`、`?limit=N`（任意） | `{"ok":true, "commands":[...]}` id 昇順。`limit` を付けると**最新 N 件だけ**（公開ページの ROBOT LINK 用）。C は付けない＝従来どおり全件 |
 | POST | `/commands/{id}/done` | C → B | — | `{"ok":true}` |
 | GET  | `/ranking`, `/api/ranking` | 公開ページ | — | ランキング |
 | GET  | `/api/transactions` | 公開ページ | `?limit=5` | `{"ok":true, "transactions":[...]}` 直近の取引 |
@@ -135,6 +135,8 @@ C のログに出る角度を `ARGUS_HEAD_TILT` に設定すると、次回か�
 
 - **`stop` は未実行キューを空にしてから停止する。** そうしないと溜まった前進が
   後から動き出し、止めたはずのロボットが暴れる。緊急停止として使えるようにした。
+  空にした命令は **`status='cancelled'`** にする（`done` ではない）。ロボットには
+  送っていないので、公開ページや管理画面で「送信済み」と区別するため。
 - **C 側も協力が要る。** C は `GET /commands` で複数件をまとめて受け取るため、
   その一覧は DB と切り離される。停止で DB を書き換えても手元のバッチは止まらない
   ので、`paid_poller` は 2件目以降を送る直前に「まだ pending か」を確認し、

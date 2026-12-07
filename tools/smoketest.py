@@ -609,6 +609,79 @@ def run_checks():
         "users = %r" % (rows,),
     )
 
+    # ── 運営の停止：未実行キューは cancelled になり、ロボットへは送られない ──
+    section("[6] 運営の停止（/control stop）→ 未実行は cancelled・送られない ／ /commands?limit")
+
+    # 未実行の命令を DB に直接3件積み、すぐ停止する。C も 0.3 秒ごとに取りに来るので、
+    # 停止より先に C が拾う分があってもよい（その分は done で、実際に送られている）。
+    # 判定は「cancelled の分は1件も送られていない」「done の分は送られている」で行う。
+    # action は前の節で使っていない bow にして、bridge に届いた数を数えられるようにする。
+    bows_before = bridge.snapshot().count("bow")
+    con = sqlite3.connect(str(DB_PATH))
+    try:
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%S")
+        queued = []
+        for _ in range(3):
+            cur = con.execute(
+                "INSERT INTO command_queue "
+                "(transaction_id, action, action_label, source, status, created_at) "
+                "VALUES (NULL, 'bow', 'お辞儀', 'smoke', 'pending', ?)",
+                (stamp,),
+            )
+            queued.append(cur.lastrowid)
+        con.commit()
+    finally:
+        con.close()
+
+    status, stop = post_json("/control", {"action": "stop"})
+    check(
+        "POST /control stop が受理される（localhost は許可）",
+        status == 200 and stop.get("ok") is True,
+        "status=%s body=%r" % (status, stop),
+    )
+
+    def queue_states():
+        c = sqlite3.connect(str(DB_PATH))
+        try:
+            marks = ",".join("?" * len(queued))
+            return dict(c.execute(
+                "SELECT id, status FROM command_queue WHERE id IN (%s)" % marks, queued
+            ).fetchall())
+        finally:
+            c.close()
+
+    check(
+        "積んだ3件がどれも pending のまま残らない",
+        wait_until(lambda: "pending" not in queue_states().values()),
+        "状態 = %r" % (queue_states(),),
+    )
+    states = queue_states()
+    cancelled = [i for i, s in states.items() if s == "cancelled"]
+    sent = [i for i, s in states.items() if s == "done"]
+    time.sleep(POLL_INTERVAL * 3)   # C が取り消し分を誤って送っていないか、少し待ってから数える
+    bows_sent = bridge.snapshot().count("bow") - bows_before
+    check(
+        "停止で片付けた命令は done ではなく cancelled（%d件）で、flushed と一致する" % len(cancelled),
+        set(states.values()) <= {"cancelled", "done"} and stop.get("flushed") == len(cancelled),
+        "状態 = %r / flushed = %r" % (states, stop.get("flushed")),
+    )
+    check(
+        "cancelled はロボットへ1件も送られていない（bridge が受けた bow = done の %d件だけ）"
+        % len(sent),
+        bows_sent == len(sent),
+        "bridge が受けた bow = %d / done = %r / cancelled = %r" % (bows_sent, sent, cancelled),
+    )
+
+    _, everything = get_json("/commands", status="done")
+    _, latest = get_json("/commands", status="done", limit=2)
+    all_ids = [c["id"] for c in everything.get("commands", [])]
+    latest_ids = [c["id"] for c in latest.get("commands", [])]
+    check(
+        "/commands?limit=2 は最新2件だけを id 昇順で返す（付けなければ従来どおり全件）",
+        len(all_ids) > 2 and latest_ids == all_ids[-2:],
+        "全件 = %r / limit=2 = %r" % (all_ids, latest_ids),
+    )
+
 
 def main():
     print("=" * 62, flush=True)
