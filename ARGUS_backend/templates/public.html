@@ -254,6 +254,31 @@
 </main>
 
 <!-- ログイン・新規登録パネル（ページは遷移させない） -->
+<!-- 発表用：URL に ?qr=1 を付けたときだけ、画面の隅に参加用 QR を出す。
+     スライドを切り替えずに、ページを見せながら観客に読み取ってもらうため。
+     クリックで小さく畳み、もう一度で戻す。 -->
+<div class="qr-corner" id="qr_corner" hidden onclick="this.classList.toggle('folded')" title="クリックで畳む / 戻す">
+    <img src="{{ url_for('static', filename='images/demo_qr.svg') }}" alt="参加用 QR コード">
+    <p class="qr-corner-text">
+        <strong>スマホで参加</strong>
+        <span id="qr_host"></span>
+        <span id="qr_pass_line" hidden><br>パスワード <span id="qr_pass"></span></span>
+    </p>
+</div>
+<script>
+// パスワードはリポジトリに書かない。発表者はすでに入口のパスワードページを通って
+// いるので、そのとき保存された Cookie（hew_gate）から読んで出す。
+if (new URLSearchParams(location.search).has("qr")) {
+    document.getElementById("qr_host").textContent = location.host;
+    const gate = document.cookie.split("; ").find(c => c.startsWith("hew_gate="));
+    if (gate) {
+        document.getElementById("qr_pass").textContent = decodeURIComponent(gate.slice(9));
+        document.getElementById("qr_pass_line").hidden = false;
+    }
+    document.getElementById("qr_corner").hidden = false;
+}
+</script>
+
 <!-- 結果が画面外のときだけ出す一時表示（タップで閉じる） -->
 <div class="toast" id="toast" role="status" aria-live="polite" hidden onclick="this.hidden = true"></div>
 

@@ -2535,3 +2535,81 @@ body.ranking-page::before {
         display: none;
     }
 }
+
+
+/* ==================================================
+   発表用の参加 QR（?qr=1 のときだけ表示）。
+   左列のロボット紹介カードの上に重ねる。ここは飾りの情報なので、隠れても
+   デモの操作（右下のボタン・中央の ROBOT LINK・右のランキング）を邪魔しない。
+   ================================================== */
+.public-page .qr-corner {
+    position: fixed;
+    left: 22px;
+    top: 96px;
+    z-index: 45;   /* トースト(40)より上、モーダル(50)より下 */
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 14px 12px;
+    text-align: center;
+
+    background: rgba(8, 20, 40, 0.96);
+    border: 1px solid rgba(125, 211, 252, 0.55);
+    border-radius: 16px;
+    box-shadow: 0 0 32px rgba(56, 189, 248, 0.35);
+    cursor: pointer;
+}
+
+.public-page .qr-corner[hidden] {
+    display: none;
+}
+
+.public-page .qr-corner img {
+    width: 150px;
+    height: 150px;
+    padding: 8px;   /* 読み取りに必要な白い余白（クワイエットゾーン） */
+    box-sizing: content-box;
+    background: #fff;
+    border-radius: 8px;
+}
+
+.public-page .qr-corner-text {
+    margin: 0;
+    color: #cbd5e1;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.public-page .qr-corner-text strong {
+    display: block;
+    color: #67e8f9;
+    font-size: 16px;
+    letter-spacing: 1px;
+}
+
+/* 畳んだ状態：QR だけを小さく残す */
+.public-page .qr-corner.folded {
+    padding: 6px;
+}
+
+/* スマホ幅では右下に小さく（縦に並ぶレイアウトなので左上だと見出しに被る） */
+@media (max-width: 820px) {
+    .public-page .qr-corner {
+        left: auto;
+        top: auto;
+        right: 12px;
+        bottom: 12px;
+    }
+}
+
+.public-page .qr-corner.folded img {
+    width: 56px;
+    height: 56px;
+    padding: 3px;
+}
+
+.public-page .qr-corner.folded .qr-corner-text {
+    display: none;
+}
