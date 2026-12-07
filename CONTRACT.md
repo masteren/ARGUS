@@ -42,6 +42,7 @@
 | `ARGUS_AUTH_MIN_INTERVAL` | `1.0` | 同一IPからの `/auth/login`・`/auth/register` の最短間隔（秒）。同じ名前で PIN を5回続けて間違えると、その名前は60秒止まる |
 | `ARGUS_SECRET_KEY` | 起動ごとに乱数 | セッション Cookie の署名鍵。未設定だと B を再起動するたびに全員ログアウトになるので、展示では固定値を渡す |
 | `ARGUS_SESSION_IDLE_SEC` | `600` | サーバ側で見る無操作の上限（秒）。公開ページは JS が60秒の無操作で自分からログアウトするので、これは取りこぼし用の歯止め |
+| `ARGUS_IDLE_LOGOUT_SEC` | `60` | 公開ページの JS が無操作で自分からログアウトするまでの秒数。`0` で無効。展示の共用端末は既定のまま、観客が自分のスマホで開く発表デモでは `0` |
 | `ARGUS_ROBOT_HOST` | 未設定 | **実機のIP。B と C が同じ変数を読む。** C = 命令(5002)の送信先、B = カメラを Freenove の映像(8002)に切り替え＝ロボット一人称。未設定なら C は MockBridge、B はローカルUSBカメラ（どちらも実機なしで通る） |
 | `ARGUS_ROBOT_VIDEO_PORT` | `8002` | Freenove の映像ポート。通常変えない |
 | `ARGUS_STAFF_TOKEN` | 未設定 | `/control`（運営の直接操作）を別端末から使うための合言葉。未設定なら localhost のみ |

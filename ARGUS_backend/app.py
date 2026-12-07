@@ -54,7 +54,7 @@ _pay_guard_lock = threading.Lock()
 #   （その場合 B を再起動すると全員ログアウトになる。展示では1日の中で
 #    再起動しても困らないよう、固定値を環境変数で渡しておくとよい）。
 # ARGUS_SESSION_IDLE_SEC : サーバ側で見る無操作の上限。公開ページは JS で
-#   60秒の無操作を検知して自分でログアウトするが、画面を閉じられた場合などの
+#   無操作を検知して自分でログアウトするが（ARGUS_IDLE_LOGOUT_SEC）、画面を閉じられた場合などの
 #   取りこぼしをここで受け止める。
 app.secret_key = os.environ.get("ARGUS_SECRET_KEY") or secrets.token_hex(32)
 app.config.update(
@@ -62,6 +62,11 @@ app.config.update(
     SESSION_COOKIE_SAMESITE="Lax",
 )
 SESSION_IDLE_SEC = int(os.environ.get("ARGUS_SESSION_IDLE_SEC", "600"))
+# ARGUS_IDLE_LOGOUT_SEC : 公開ページの JS が無操作で自分からログアウトするまでの秒数。
+#   展示の共用端末では 60 秒（次の人に前の人の残高を使わせない）。
+#   観客が自分のスマホで開く発表デモなどでは 0（無効）にする。話を聞いている間に
+#   ログアウトされ、PIN を知らないゲストは元のアカウントに戻れなくなるため。
+IDLE_LOGOUT_SEC = max(0, int(os.environ.get("ARGUS_IDLE_LOGOUT_SEC", "60")))
 PIN_LENGTH = 4
 AUTH_MIN_INTERVAL_SEC = float(os.environ.get("ARGUS_AUTH_MIN_INTERVAL", "1.0"))  # 同一IPからのログイン・登録の最短間隔
 AUTH_MAX_FAILURES = 5             # 同じ名前で続けて PIN を間違えられる回数
@@ -564,6 +569,7 @@ def public_page():
         transactions=transactions,
         ranking=ranking,
         user=user_json(user) if user else None,
+        idle_logout_sec=IDLE_LOGOUT_SEC,
     )
 
 

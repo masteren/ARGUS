@@ -2452,3 +2452,86 @@ body.ranking-page::before {
             url("images/background01.jpg") center / cover no-repeat;
     }
 }
+
+
+/* ==================================================
+   結果のトースト：#result が画面外のとき（主にスマホ）だけ画面下に出す
+   ================================================== */
+.public-page .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    z-index: 40;   /* モーダル（50）より下 */
+    transform: translateX(-50%);
+
+    width: max-content;
+    max-width: calc(100vw - 32px);
+    padding: 12px 18px;
+    box-sizing: border-box;
+
+    color: #facc15;
+    font-size: 14px;
+    font-weight: bold;
+    line-height: 1.5;
+    text-align: center;
+
+    background: rgba(8, 20, 40, 0.96);
+    border: 1px solid rgba(125, 211, 252, 0.45);
+    border-radius: 12px;
+    box-shadow: 0 0 24px rgba(56, 189, 248, 0.25);
+
+    animation: toast-in 0.2s ease-out;
+}
+
+.public-page .toast[hidden] {
+    display: none;
+}
+
+@keyframes toast-in {
+    from { opacity: 0; transform: translate(-50%, 8px); }
+    to   { opacity: 1; transform: translate(-50%, 0); }
+}
+
+
+/* ==================================================
+   PC でも縦が短い画面（1280×720 の投影機など）では映像枠が低くなり、
+   ROBOT LINK の上端（ラベル）が切れる。余白を詰め、直近は3件にする。
+   ================================================== */
+@media (min-width: 821px) and (max-height: 860px) {
+    .public-page .robot-link {
+        padding: 16px 24px;
+        gap: 10px;
+    }
+
+    .public-page .robot-link-note {
+        display: none;
+    }
+
+    .public-page .link-flow {
+        margin: 2px 0;
+    }
+
+    .public-page .link-flow li {
+        padding: 10px 8px;
+    }
+
+    .public-page .link-log li {
+        padding: 5px 12px;
+    }
+
+    .public-page .link-log li:nth-child(n + 4) {
+        display: none;
+    }
+}
+
+/* それでも収まらないときは、中央寄せをやめて上から並べる（上端を切らない） */
+.public-page .robot-link {
+    justify-content: safe center;
+}
+
+/* 幅の狭い PC（1024px 前後）ではボタンの説明文が3行に折れて下が切れるので隠す */
+@media (min-width: 821px) and (max-width: 1150px) {
+    .public-page .action-button small {
+        display: none;
+    }
+}

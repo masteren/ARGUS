@@ -254,6 +254,9 @@
 </main>
 
 <!-- ログイン・新規登録パネル（ページは遷移させない） -->
+<!-- 結果が画面外のときだけ出す一時表示（タップで閉じる） -->
+<div class="toast" id="toast" role="status" aria-live="polite" hidden onclick="this.hidden = true"></div>
+
 <div class="modal" id="login_modal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="login_title">
         <div class="modal-head">
@@ -338,13 +341,30 @@ let currentUser = {{ user|tojson }};
 let authMode = "login";
 let chosenPack = null;
 
-const IDLE_LOGOUT_MS = 60000;   // 共用端末：60秒操作がなければ自動でログアウト
+// 共用端末：一定時間操作がなければ自動でログアウト（B の ARGUS_IDLE_LOGOUT_SEC。0 なら無効）
+const IDLE_LOGOUT_SEC = {{ idle_logout_sec|tojson }};
 let idleTimer = null;
 
 const resultEl = document.getElementById("result");
+const toastEl = document.getElementById("toast");
+let toastTimer = null;
 
+// 結果は操作パネルの下に出すが、スマホではボタンを押した位置から見えない
+// （ボタンが縦に並ぶので #result は画面外になる）。見えていないときだけ、
+// 画面下に同じ文をトースト表示する。
 function showResult(text) {
     resultEl.textContent = text;
+
+    const r = resultEl.getBoundingClientRect();
+    const visible = r.top >= 0 && r.bottom <= window.innerHeight;
+    clearTimeout(toastTimer);
+    if (!text || visible) {
+        toastEl.hidden = true;
+        return;
+    }
+    toastEl.textContent = text;
+    toastEl.hidden = false;
+    toastTimer = setTimeout(() => { toastEl.hidden = true; }, 4000);
 }
 
 function renderAccount() {
@@ -481,15 +501,15 @@ function logout(auto) {
     closeModals();
     renderAccount();
     showResult(auto
-        ? "60秒間操作がなかったため、ログアウトしました。"
+        ? IDLE_LOGOUT_SEC + "秒間操作がなかったため、ログアウトしました。"
         : "ご利用ありがとうございました。次の方はログインしてください。");
 }
 
 // 無操作の検知。画面に触れるたびに数え直す。
 function resetIdle() {
     clearTimeout(idleTimer);
-    if (currentUser) {
-        idleTimer = setTimeout(() => logout(true), IDLE_LOGOUT_MS);
+    if (currentUser && IDLE_LOGOUT_SEC > 0) {
+        idleTimer = setTimeout(() => logout(true), IDLE_LOGOUT_SEC * 1000);
     }
 }
 
