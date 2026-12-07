@@ -2423,6 +2423,27 @@ body.ranking-page::before {
 @media (max-width: 820px) {
     body.public-page {
         background: #030712;
+        /* PC 版は1画面に収めるため overflow: hidden にしているが、スマホでは縦に積んで
+           スクロールさせる。hidden のままだと指でスクロールできない（iOS Safari の実機で
+           発覚。JS の scrollTo は hidden でも動くので、自動テストでは気づけなかった）。 */
+        overflow: visible;
+    }
+
+    /* 「ログイン」「ゲスト」「新規登録」が詰まって見えるので間隔を空け、
+       新規登録のリンクも指で押しやすい大きさにする */
+    .public-page .account-guest {
+        gap: 12px;
+        padding-bottom: 10px;   /* 下のアクションボタンと離す */
+    }
+
+    .public-page .account-button {
+        min-height: 46px;
+    }
+
+    .public-page .account-link {
+        padding: 8px 0 2px;
+        font-size: 13px;
+        text-align: center;
     }
 
     body.public-page::before {
