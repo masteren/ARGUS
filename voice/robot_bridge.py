@@ -22,7 +22,13 @@ class MockBridge(RobotBridge):
         print(f"🦿 [MOCK] robot <- {action} {kwargs}")
 
     def query_power(self, timeout=2.0):
-        """実機なしでも電圧表示の経路を通せるよう、それらしい値を返す。"""
+        """実機なしでも電圧表示の経路を通せるよう、それらしい値を返す。
+
+        ARGUS_MOCK_BATTERY=0 なら返さない（＝公開ページの電池は「---」のまま）。
+        ロボットを持ち込まない発表デモで、架空の残量を本物らしく見せないため。
+        """
+        if os.environ.get("ARGUS_MOCK_BATTERY", "1") == "0":
+            return None
         return 7.6, 7.8
 
 

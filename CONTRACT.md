@@ -45,6 +45,7 @@
 | `ARGUS_IDLE_LOGOUT_SEC` | `60` | 公開ページの JS が無操作で自分からログアウトするまでの秒数。`0` で無効。展示の共用端末は既定のまま、観客が自分のスマホで開く発表デモでは `0` |
 | `ARGUS_ROBOT_HOST` | 未設定 | **実機のIP。B と C が同じ変数を読む。** C = 命令(5002)の送信先、B = カメラを Freenove の映像(8002)に切り替え＝ロボット一人称。未設定なら C は MockBridge、B はローカルUSBカメラ（どちらも実機なしで通る） |
 | `ARGUS_ROBOT_VIDEO_PORT` | `8002` | Freenove の映像ポート。通常変えない |
+| `ARGUS_MOCK_BATTERY` | `1` | 実機なし（MockBridge）のとき C が架空の電圧 7.6V / 7.8V を B に報告するか。`0` で報告しない＝電池表示は「---」。ロボットを持ち込まない発表デモ用 |
 | `ARGUS_STAFF_TOKEN` | 未設定 | `/control`（運営の直接操作）を別端末から使うための合言葉。未設定なら localhost のみ |
 | `ARGUS_MOVE_SECONDS` | `2.0` | 前進・後退が続く秒数。この後 bridge が自動で停止を送る |
 | `ARGUS_TURN_SECONDS` | `1.5` | 旋回が続く秒数。会場の広さに合わせて調整する |
