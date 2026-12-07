@@ -67,6 +67,9 @@ SESSION_IDLE_SEC = int(os.environ.get("ARGUS_SESSION_IDLE_SEC", "600"))
 #   観客が自分のスマホで開く発表デモなどでは 0（無効）にする。話を聞いている間に
 #   ログアウトされ、PIN を知らないゲストは元のアカウントに戻れなくなるため。
 IDLE_LOGOUT_SEC = max(0, int(os.environ.get("ARGUS_IDLE_LOGOUT_SEC", "60")))
+# ARGUS_DEMO_QR : 1 なら公開ページの左上に参加用 QR を最初から出す（PC 幅のときだけ）。
+#   発表デモ用。展示本番は既定の 0 のまま（URL に ?qr=1 を付けたときだけ出る）。
+DEMO_QR = os.environ.get("ARGUS_DEMO_QR", "0") == "1"
 PIN_LENGTH = 4
 AUTH_MIN_INTERVAL_SEC = float(os.environ.get("ARGUS_AUTH_MIN_INTERVAL", "1.0"))  # 同一IPからのログイン・登録の最短間隔
 AUTH_MAX_FAILURES = 5             # 同じ名前で続けて PIN を間違えられる回数
@@ -570,6 +573,7 @@ def public_page():
         ranking=ranking,
         user=user_json(user) if user else None,
         idle_logout_sec=IDLE_LOGOUT_SEC,
+        demo_qr=DEMO_QR,
     )
 
 

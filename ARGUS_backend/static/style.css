@@ -2594,13 +2594,10 @@ body.ranking-page::before {
     padding: 6px;
 }
 
-/* スマホ幅では右下に小さく（縦に並ぶレイアウトなので左上だと見出しに被る） */
+/* スマホ幅では出さない（JS でも判定しているが、画面を回転・縮小したときの保険） */
 @media (max-width: 820px) {
     .public-page .qr-corner {
-        left: auto;
-        top: auto;
-        right: 12px;
-        bottom: 12px;
+        display: none;
     }
 }
 

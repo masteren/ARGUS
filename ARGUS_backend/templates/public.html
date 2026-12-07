@@ -254,7 +254,7 @@
 </main>
 
 <!-- ログイン・新規登録パネル（ページは遷移させない） -->
-<!-- 発表用：URL に ?qr=1 を付けたときだけ、画面の隅に参加用 QR を出す。
+<!-- 発表用：ARGUS_DEMO_QR=1 か URL に ?qr=1 のとき、PC 幅なら画面の隅に参加用 QR を出す。
      スライドを切り替えずに、ページを見せながら観客に読み取ってもらうため。
      クリックで小さく畳み、もう一度で戻す。 -->
 <div class="qr-corner" id="qr_corner" hidden onclick="this.classList.toggle('folded')" title="クリックで畳む / 戻す">
@@ -268,7 +268,11 @@
 <script>
 // パスワードはリポジトリに書かない。発表者はすでに入口のパスワードページを通って
 // いるので、そのとき保存された Cookie（hew_gate）から読んで出す。
-if (new URLSearchParams(location.search).has("qr")) {
+// 出す条件：B の ARGUS_DEMO_QR=1、または URL に ?qr=1。?qr=0 なら出さない。
+// スマホ幅では出さない（読み取る側の画面なので意味がなく、内容を隠すだけ）。
+const qrParam = new URLSearchParams(location.search).get("qr");
+const qrWanted = qrParam !== null ? qrParam !== "0" : {{ demo_qr|tojson }};
+if (qrWanted && window.matchMedia("(min-width: 821px)").matches) {
     document.getElementById("qr_host").textContent = location.host;
     const gate = document.cookie.split("; ").find(c => c.startsWith("hew_gate="));
     if (gate) {
